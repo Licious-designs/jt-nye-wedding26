@@ -175,6 +175,12 @@
             border-radius: 1.25rem;
             backdrop-filter: blur(8px);
             -webkit-backdrop-filter: blur(8px);
+            /* Center detail section headers on mobile view only */
+        @media (max-width: 639px) {
+            .details-panel h3 {
+                text-align: center;
+            }
+        }
         }
 
         /* Subtle Bounce for Scroll Cue */
@@ -848,7 +854,7 @@
                         8:00 PM &nbsp;|&nbsp; New Year's Eve Party
                     </p>
                     <p style="font-size: 15px; color: #f5ebd1; margin: 0 0 4px 0; font-weight: 500;">
-                        47 Knollwood Ave, Cranston, RI 02910
+                        The Fox Knoll &mdash; 47 Knollwood Ave, Cranston, RI 02910
                     </p>
                     <p style="font-size: 13px; color: rgba(245, 235, 209, 0.8); margin: 0;">
                         Casual attire, games, drinks (BYOB welcome), snacks, late-night food &amp; midnight toast!
@@ -1129,22 +1135,42 @@
                     scrollY: 0
                 });
 
-                canvas.toBlob((blob) => {
-                    if (!blob) {
-                        showToast('Could not create image. Please take a screenshot.');
-                        return;
-                    }
-                    const url = URL.createObjectURL(blob);
-                    const downloadLink = document.createElement('a');
-                    downloadLink.download = 'Josh-Tony-NYE-Wedding-Schedule.png';
-                    downloadLink.href = url;
-                    document.body.appendChild(downloadLink);
-                    downloadLink.click();
-                    document.body.removeChild(downloadLink);
+                const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+                if (!blob) {
+                    showToast('Could not create image. Please take a screenshot.');
+                    return;
+                }
 
-                    setTimeout(() => URL.revokeObjectURL(url), 5000);
-                    showToast('Schedule saved to your device!');
-                }, 'image/png');
+                const fileName = 'Josh-Tony-NYE-Wedding-Schedule.png';
+                const file = new File([blob], fileName, { type: 'image/png' });
+                const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+                    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+                // On iOS, open the native Share Sheet so guests can tap "Save Image" straight to Photos
+                if (isIOS && navigator.canShare && navigator.canShare({ files: [file] })) {
+                    try {
+                        await navigator.share({
+                            files: [file],
+                            title: "Josh & Tony's NYE Wedding Schedule"
+                        });
+                        showToast('Schedule ready! Tap "Save Image" to add to Photos.');
+                        return;
+                    } catch (shareErr) {
+                        if (shareErr.name === 'AbortError') return;
+                    }
+                }
+
+                // Standard direct file download for Mac, Windows, Android/Pixel, or fallback
+                const url = URL.createObjectURL(blob);
+                const downloadLink = document.createElement('a');
+                downloadLink.download = fileName;
+                downloadLink.href = url;
+                document.body.appendChild(downloadLink);
+                downloadLink.click();
+                document.body.removeChild(downloadLink);
+
+                setTimeout(() => URL.revokeObjectURL(url), 5000);
+                showToast('Schedule saved to your device!');
             } catch (error) {
                 console.error('Error generating schedule image:', error);
                 showToast('Could not save image automatically. Feel free to take a screenshot!');
